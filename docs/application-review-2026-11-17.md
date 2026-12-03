@@ -1,6 +1,6 @@
 # Application review backlog — 2026-11-17
 
-> Point-in-time review snapshot at `main@2b4c984`. Update or archive this file after the findings below are addressed; do not treat it as a live contract.
+> Point-in-time review snapshot at `main@2b4c984`. Superseded by [application-review-2026-12-02.md](application-review-2026-12-02.md) after PRs `#59`–`#67` and `#78`–`#82` addressed all P1s and most P3s; remaining open items are carried forward there. Do not treat either file as a live contract.
 
 ## Review baseline
 
