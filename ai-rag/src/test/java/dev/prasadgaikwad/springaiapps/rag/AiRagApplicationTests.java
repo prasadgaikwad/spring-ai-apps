@@ -1,6 +1,8 @@
 package dev.prasadgaikwad.springaiapps.rag;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -12,6 +14,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -93,6 +100,54 @@ class AiRagApplicationTests {
                         .content("{\"text\":\"   \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void ingestAcceptsAllowedSampleSource() throws Exception {
+        mockMvc.perform(post("/api/rag/ingest")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":\"classpath:samples/rag-overview.md\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"))
+                .andExpect(jsonPath("$.chunks").value(greaterThan(0)));
+
+        verify(vectorStore).add(anyList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "file:///etc/passwd",
+            "http://169.254.169.254/latest/meta-data/",
+            "classpath:application.yml",
+            "classpath:samples/../application.yml",
+            "classpath:samples/%2e%2e/application.yml",
+            "classpath:samples\\\\..\\\\application.yml"
+    })
+    void ingestRejectsDisallowedSourceLocations(String source) throws Exception {
+        mockMvc.perform(post("/api/rag/ingest")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":\"" + source + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Source location is not allowed"))
+                .andExpect(jsonPath("$.message", not(containsString("passwd"))))
+                .andExpect(jsonPath("$.message", not(containsString("169.254"))))
+                .andExpect(jsonPath("$.message", not(containsString("application.yml"))));
+
+        verifyNoInteractions(vectorStore);
+    }
+
+    @Test
+    void ingestRejectsMissingAllowedSourceWithoutLeakingPath() throws Exception {
+        mockMvc.perform(post("/api/rag/ingest")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":\"classpath:samples/does-not-exist.md\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Source resource is not available"))
+                .andExpect(jsonPath("$.message", not(containsString("does-not-exist.md"))));
+
+        verifyNoInteractions(vectorStore);
     }
 
     @Test

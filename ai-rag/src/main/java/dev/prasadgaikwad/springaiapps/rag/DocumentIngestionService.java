@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.reader.TextReader;
 import org.springframework.ai.transformer.splitter.TextSplitter;
@@ -27,6 +29,8 @@ import dev.prasadgaikwad.springaiapps.common.BadRequestException;
 @Service
 public class DocumentIngestionService {
 
+    private static final Logger log = LoggerFactory.getLogger(DocumentIngestionService.class);
+
     private final VectorStore vectorStore;
     private final TextSplitter textSplitter;
 
@@ -41,10 +45,12 @@ public class DocumentIngestionService {
             documents = new TextReader(resource).get();
         }
         catch (RuntimeException ex) {
-            throw new BadRequestException("Unable to read source '" + resource.getDescription() + "': " + ex.getMessage());
+            log.warn("Unable to read source '{}'", resource.getDescription(), ex);
+            throw new BadRequestException("Unable to read source resource");
         }
         if (documents.isEmpty()) {
-            throw new BadRequestException("Source produced no content: " + resource.getDescription());
+            log.warn("Source produced no content: {}", resource.getDescription());
+            throw new BadRequestException("Source produced no content");
         }
         String source = resource.getDescription();
         return ingest(source, documents);
@@ -60,7 +66,8 @@ public class DocumentIngestionService {
             documents = new TextReader(resource).get();
         }
         catch (RuntimeException ex) {
-            throw new BadRequestException("Unable to parse inline text: " + ex.getMessage());
+            log.warn("Unable to parse inline text", ex);
+            throw new BadRequestException("Unable to parse inline text");
         }
         return ingest(resource.getDescription(), documents);
     }

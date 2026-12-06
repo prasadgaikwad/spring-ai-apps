@@ -36,7 +36,7 @@ curl -s http://localhost:8080/api/rag/ingest -H 'Content-Type: application/json'
   -d '{"source":"classpath:samples/rag-overview.md"}'
 ```
 
-Inline text wins when supplied. Resource input uses Spring `ResourceLoader` and `TextReader`; this is text ingestion, not a PDF/OCR pipeline or multipart upload.
+Provide **exactly one** of `text` or `source` (supplying both or neither returns HTTP 400). Resource input uses Spring `ResourceLoader` and `TextReader` and is restricted by `ai.rag.ingest.allowed-source-prefixes` (default `classpath:samples/`, disallowing arbitrary `file:`, `http:`, `https:`, and path traversal); this is text ingestion, not a PDF/OCR pipeline or multipart upload.
 
 The `/chat` page and `/api/rag/query` are stateless between requests: retrieval context and answers are per request, and no conversation history is stored. If multi-turn history is added later, follow the conditional [session-memory migration plan](../docs/plans/47-session-memory-migration.md) rather than adding `ChatMemory` preemptively.
 
@@ -95,6 +95,7 @@ sequenceDiagram
 | `spring.ai.vectorstore.pgvector.table-name` | `vector_store` (code fallback) | Shared semantic/keyword table |
 | `spring.ai.rag.retrieval.top-k` | `10` | Per-leg candidates and fused result cap |
 | `spring.ai.rag.rerank.max-documents` | `5` | Final context cap |
+| `ai.rag.ingest.allowed-source-prefixes` | `classpath:samples/` | Allowed `source` prefixes for `/api/rag/ingest` |
 | `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` | Compose values above | Postgres connection |
 
 The `openai` profile selects OpenAI chat and embedding aliases. Its default embedding model is `text-embedding-3-small`; align stored dimensions with the actual embedding output and rebuild/use a fresh table before re-ingestion. A profile switch alone does not migrate existing vectors. The `anthropic` profile selects chat but has **no primary embedding alias** in shared configuration; a complete Anthropic-backed RAG setup needs an explicitly selected compatible embedding model. Do not assume all three profiles are turnkey RAG configurations. See [ADR-0001](../docs/adr/0001-provider-portability-profiles-ollama-default.md) and [ADR-0006](../docs/adr/0006-hybrid-rag-retrieval.md).
