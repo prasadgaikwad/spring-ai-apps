@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class DuckDbObservationHandlerTest {
 
+    private DataSource dataSource;
+
     private TraceSpanRepository repository;
 
     private TraceSpanSink sink;
@@ -28,16 +30,19 @@ class DuckDbObservationHandlerTest {
     @BeforeEach
     void setUp() {
         TraceProperties properties = new TraceProperties("jdbc:duckdb:", 7);
-        DataSource dataSource = new DuckDbConfig().traceDataSource(properties);
-        this.repository = new TraceSpanRepository(dataSource, new ObservabilityProperties("ai-observability"));
+        this.dataSource = new DuckDbConfig().traceDataSource(properties);
+        this.repository = new TraceSpanRepository(this.dataSource, new ObservabilityProperties("ai-observability"));
         this.sink = new TraceSpanSink(this.repository, properties);
         this.registry = ObservationRegistry.create();
         this.registry.observationConfig().observationHandler(new DuckDbObservationHandler(this.sink));
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws Exception {
         this.sink.destroy();
+        if (this.dataSource instanceof AutoCloseable closeable) {
+            closeable.close();
+        }
     }
 
     @Test

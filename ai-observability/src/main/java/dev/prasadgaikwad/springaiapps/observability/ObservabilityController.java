@@ -41,9 +41,17 @@ public class ObservabilityController {
         if (request.traceId() == null || request.traceId().isBlank()) {
             throw new BadRequestException("'traceId' must not be blank");
         }
-        Map<String, String> tags = request.tags() == null ? Map.of() : request.tags();
-        if (tags.containsKey(null) || tags.containsValue(null)) {
-            throw new BadRequestException("'tags' must not contain null keys or values");
+        Map<String, String> tags;
+        if (request.tags() == null || request.tags().isEmpty()) {
+            tags = Map.of();
+        }
+        else {
+            for (Map.Entry<String, String> entry : request.tags().entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
+                    throw new BadRequestException("'tags' must not contain null keys or values");
+                }
+            }
+            tags = request.tags();
         }
         TraceSpan span = sink.write(null, request.traceId(), request.parentSpanId(), request.name(), request.kind(),
                 request.startTime() == null ? java.time.Instant.now() : request.startTime(),
