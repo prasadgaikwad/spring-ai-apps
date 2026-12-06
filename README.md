@@ -95,10 +95,10 @@ Always include the provider profile (`ollama`, `openai`, or `anthropic`) alongsi
 In that profile:
 
 - Springdoc `/v3/api-docs` and Swagger UI are disabled.
-- Actuator exposure is reduced to `health` and `info` where Actuator is present.
-- `POST /api/**` requires either `X-API-Key: <key>` or HTTP Basic credentials.
-- Cross-origin requests are denied unless the exact origin is listed in `AI_SECURITY_ALLOWED_ORIGINS`.
-- `POST /api/**` is rate-limited per credential (or remote address) with a fixed one-minute window.
+- Actuator exposure is reduced to `health` and `info` where Actuator is present (`show-details: never`).
+- Protected endpoints under `/api/**` (all methods except `GET /api/<module>/ping`) plus MCP transport paths (`/mcp`, `/mcp/**`, `/sse`, `/sse/**`) require either `X-API-Key: <key>` or HTTP Basic credentials and return the shared `CommonError` payload on rejection.
+- Cross-origin requests are denied unless the exact origin is listed in `AI_SECURITY_ALLOWED_ORIGINS` (same-origin browser requests are allowed).
+- Protected requests are rate-limited per authenticated principal with a fixed one-minute window.
 
 Defaults are local demo values from `ai-common/src/main/resources/application-security.yml`: `AI_SECURITY_API_KEY=local-demo-key`, `AI_SECURITY_USERNAME=demo`, `AI_SECURITY_PASSWORD=local-demo-password`, empty origin allowlist, and `AI_SECURITY_RATE_LIMIT=60`. Override all of them for any non-local use. This is a simple guardrail, not a substitute for a real identity provider or gateway; model-backed flows still need upstream credential management and abuse controls.
 
