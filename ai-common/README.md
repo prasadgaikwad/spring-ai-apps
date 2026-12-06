@@ -8,7 +8,7 @@ Shared configuration, REST errors, and the deterministic **Eval harness** used b
 | --- | --- |
 | `ChatModelConfiguration` | Profile-specific `@Primary` aliases for the auto-configured `ollamaChatModel`, `openAiChatModel`, or `anthropicChatModel` |
 | `VectorStoreConfiguration` | Conditional on the Vector store API; primary embedding aliases for Ollama and OpenAI only |
-| `ApiExceptionHandler` | Maps `BadRequestException` to 400, `ResourceNotFoundException` to 404, and other exceptions to 500 |
+| `ApiExceptionHandler` | Maps domain errors (`BadRequestException` 400, `ResourceNotFoundException` 404), MVC/Boot 4 4xx errors (400/404/405/406/413/415), upstream failures (502/504), and unexpected errors (500) to sanitized `CommonError` responses |
 | `common.eval` | Model-free criteria, grades, reports, and regression comparison |
 
 The current POM brings the Spring AI model API and web infrastructure, not a provider starter. The six chat Demo modules declare their own Ollama/OpenAI/Anthropic starters; `ai-decision` uses WebClient and has no `ChatModel` beans. PGVector's starter belongs only to `ai-rag`; DuckDB belongs only to `ai-observability`. Prompt templates were part of the original intended shared scope, but there is currently no shared prompt-template library. See [ADR-0002](../docs/adr/0002-monorepo-shared-ai-common-module.md).
@@ -83,7 +83,7 @@ classDiagram
 
 ## REST error shape
 
-The shared advice returns `CommonError` (`timestamp`, `code`, `message`, `path`). This is exception translation, not a universal validation layer: each demo performs its own checks, and the generic handler currently exposes the exception message. Avoid assuming all malformed inputs or upstream failures have a dedicated 4xx mapping.
+The shared advice returns `CommonError` (`timestamp`, `code`, `message`, `path`). Explicit `BadRequestException` (400) and `ResourceNotFoundException` (404) preserve their intentional messages; framework 4xx errors (400 validation/binding/type/malformed JSON, 404 missing route/handler, 405 method not allowed, 406 not acceptable, 413 payload too large, 415 unsupported media type), upstream errors (`UpstreamServiceException` 502, `UpstreamTimeoutException` 504), and unexpected 500 failures return fixed sanitized messages while logging causes server-side.
 
 ## Verification and further reading
 
