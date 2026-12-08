@@ -34,6 +34,12 @@ spring:
         stringtype: unspecified
         currentSchema: public
 
+ai:
+  rag:
+    ingest:
+      allowed-source-prefixes:
+        - classpath:samples/
+
 spring.profiles.default: ollama
 
 ---
