@@ -130,7 +130,8 @@ These are time-bound notes; only the upgrade record describes a shipped dependen
 - [MCP `MODERN` protocol spike (#45)](docs/spikes/45-mcp-modern-protocol.md) — spike complete; recommendation is to defer adoption
 - [Spring AI `DecisionModel` evaluation (#46)](docs/spikes/46-decision-model-evaluation.md) — evaluation complete; keep the custom Jev adapter
 - [Session-memory migration plan (#47)](docs/plans/47-session-memory-migration.md) — conditional and not applicable today; no migration implemented
-- [Application review (2026-11-17)](docs/application-review-2026-11-17.md) — point-in-time review backlog, not a live contract
+- [Application review (2026-12-02)](docs/application-review-2026-12-02.md) — point-in-time review backlog at `main@3c54c97`, not a live contract
+- [Application review (2026-11-17)](docs/application-review-2026-11-17.md) — archived point-in-time snapshot, superseded by the 2026-12-02 review
 
 ```mermaid
 flowchart TB
