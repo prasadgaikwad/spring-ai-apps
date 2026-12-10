@@ -6,6 +6,7 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -14,12 +15,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Focused retention test for the all-local DuckDB sink. */
 class TraceSpanRepositoryTest {
 
+    private DataSource dataSource;
+
     private TraceSpanRepository repository;
 
     @BeforeEach
     void setUp() {
-        DataSource dataSource = new DuckDbConfig().traceDataSource(new TraceProperties("jdbc:duckdb:", 7));
-        this.repository = new TraceSpanRepository(dataSource, new ObservabilityProperties("test-service"));
+        this.dataSource = new DuckDbConfig().traceDataSource(new TraceProperties("jdbc:duckdb:", 7));
+        this.repository = new TraceSpanRepository(this.dataSource, new ObservabilityProperties("test-service"));
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (this.dataSource instanceof AutoCloseable closeable) {
+            closeable.close();
+        }
     }
 
     @Test

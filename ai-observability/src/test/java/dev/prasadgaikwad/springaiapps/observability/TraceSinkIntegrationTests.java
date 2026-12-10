@@ -1,18 +1,21 @@
 package dev.prasadgaikwad.springaiapps.observability;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,6 +32,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("ollama")
 class TraceSinkIntegrationTests {
+
+    @TempDir
+    static Path tempDir;
+
+    @DynamicPropertySource
+    static void duckdbProperties(DynamicPropertyRegistry registry) {
+        registry.add("trace.duckdb.url", () -> "jdbc:duckdb:" + tempDir.resolve("sink-test-traces.duckdb"));
+    }
 
     @Autowired
     MockMvc mockMvc;
@@ -58,10 +69,42 @@ class TraceSinkIntegrationTests {
 
         mockMvc.perform(get("/api/observability/spans").param("traceId", "trace-123"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))));
+                .andExpect(jsonPath("$", hasSize(1)));
 
         mockMvc.perform(get("/api/observability/traces"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void recordSpanWithOmittedTagsSucceeds() throws Exception {
+        mockMvc.perform(post("/api/observability/spans")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"traceId\":\"trace-omitted-tags\",\"name\":\"omitted.tags.span\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.traceId").value("trace-omitted-tags"))
+                .andExpect(jsonPath("$.tags").isMap())
+                .andExpect(jsonPath("$.tags").isEmpty());
+
+        mockMvc.perform(get("/api/observability/spans").param("traceId", "trace-omitted-tags"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].tags").isEmpty());
+    }
+
+    @Test
+    void recordSpanWithExplicitNullTagsSucceeds() throws Exception {
+        mockMvc.perform(post("/api/observability/spans")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"traceId\":\"trace-null-tags\",\"name\":\"null.tags.span\",\"tags\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.traceId").value("trace-null-tags"))
+                .andExpect(jsonPath("$.tags").isMap())
+                .andExpect(jsonPath("$.tags").isEmpty());
+
+        mockMvc.perform(get("/api/observability/spans").param("traceId", "trace-null-tags"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].tags").isEmpty());
     }
 
     @Test
@@ -121,9 +164,11 @@ class TraceSinkIntegrationTests {
     @Test
     void directSaveUsesConfiguredServiceName() {
         Instant now = Instant.now();
-        TraceSpan span = this.repository.save("service-name-check", "trace-service", "config.span", "SPAN",
-                now, now, Map.of());
+        TraceSpan span = this.repository.save("service-name-check", "trace-service", null, "config.span", "SPAN",
+                now, now, Map.of(), "OK");
 
+        assertThat(span.id()).isEqualTo("service-name-check");
+        assertThat(span.traceId()).isEqualTo("trace-service");
         assertThat(span.serviceName()).isEqualTo("ai-observability");
     }
 }

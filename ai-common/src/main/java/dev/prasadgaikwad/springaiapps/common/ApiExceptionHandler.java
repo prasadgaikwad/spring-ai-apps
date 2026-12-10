@@ -6,14 +6,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Shared REST error handling for the whole monorepo.
@@ -43,8 +49,18 @@ public class ApiExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Malformed request body", request);
     }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<CommonError> handleMethodArgumentNotValid(HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid request body", request);
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<CommonError> handleTypeMismatch(HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid request parameter", request);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<CommonError> handleMethodValidation(HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid request parameter", request);
     }
 
@@ -58,9 +74,21 @@ public class ApiExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Missing path variable", request);
     }
 
+    @ExceptionHandler(ServletRequestBindingException.class)
+    public ResponseEntity<CommonError> handleRequestBinding(HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid request binding", request);
+    }
+
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<CommonError> handleUnsupportedMediaType(HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Unsupported request content type", request);
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE",
+                "Unsupported request content type", request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<CommonError> handleNotAcceptable(HttpServletRequest request) {
+        return error(HttpStatus.NOT_ACCEPTABLE, "NOT_ACCEPTABLE",
+                "Requested media type is not acceptable", request);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -68,18 +96,27 @@ public class ApiExceptionHandler {
         return error(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "Method not allowed", request);
     }
 
-    @ExceptionHandler(NoHandlerFoundException.class)
+    @ExceptionHandler({ NoHandlerFoundException.class, NoResourceFoundException.class })
     public ResponseEntity<CommonError> handleNoHandler(HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request);
     }
 
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<CommonError> handlePayloadTooLarge(HttpServletRequest request) {
+        return error(HttpStatus.valueOf(413), "PAYLOAD_TOO_LARGE", "Request payload too large", request);
+    }
+
     @ExceptionHandler(UpstreamTimeoutException.class)
-    public ResponseEntity<CommonError> handleUpstreamTimeout(HttpServletRequest request) {
+    public ResponseEntity<CommonError> handleUpstreamTimeout(UpstreamTimeoutException ex,
+                                                             HttpServletRequest request) {
+        log.warn("Upstream service timed out for {}", request.getRequestURI(), ex);
         return error(HttpStatus.GATEWAY_TIMEOUT, "GATEWAY_TIMEOUT", "Upstream service timed out", request);
     }
 
     @ExceptionHandler(UpstreamServiceException.class)
-    public ResponseEntity<CommonError> handleUpstreamFailure(HttpServletRequest request) {
+    public ResponseEntity<CommonError> handleUpstreamFailure(UpstreamServiceException ex,
+                                                             HttpServletRequest request) {
+        log.error("Upstream service failed for {}", request.getRequestURI(), ex);
         return error(HttpStatus.BAD_GATEWAY, "BAD_GATEWAY", "Upstream service failed", request);
     }
 
