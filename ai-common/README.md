@@ -9,6 +9,7 @@ Shared configuration, REST errors, and the deterministic **Eval harness** used b
 | `ChatModelConfiguration` | Profile-specific `@Primary` aliases for the auto-configured `ollamaChatModel`, `openAiChatModel`, or `anthropicChatModel` |
 | `VectorStoreConfiguration` | Conditional on the Vector store API; primary embedding aliases for Ollama and OpenAI only |
 | `ApiExceptionHandler` | Maps domain errors (`BadRequestException` 400, `ResourceNotFoundException` 404), MVC/Boot 4 4xx errors (400/404/405/406/413/415), upstream failures (502/504), and unexpected errors (500) to sanitized `CommonError` responses |
+| `SecurityGuardrailsFilter` | Opt-in `security` profile filter protecting `/api/**` (except `GET /api/<module>/ping`) and `/mcp`/`/sse`, enforcing CORS allowlist + same-origin checks, and rate-limiting per authenticated principal |
 | `common.eval` | Model-free criteria, grades, reports, and regression comparison |
 
 The current POM brings the Spring AI model API and web infrastructure, not a provider starter. The six chat Demo modules declare their own Ollama/OpenAI/Anthropic starters; `ai-decision` uses WebClient and has no `ChatModel` beans. PGVector's starter belongs only to `ai-rag`; DuckDB belongs only to `ai-observability`. Prompt templates were part of the original intended shared scope, but there is currently no shared prompt-template library. See [ADR-0002](../docs/adr/0002-monorepo-shared-ai-common-module.md).

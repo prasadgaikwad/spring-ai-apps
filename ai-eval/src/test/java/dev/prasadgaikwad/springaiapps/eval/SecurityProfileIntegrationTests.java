@@ -1,5 +1,8 @@
 package dev.prasadgaikwad.springaiapps.eval;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,6 +12,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,7 +35,30 @@ class SecurityProfileIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.path").value("/api/eval/run"));
+    }
+
+    @Test
+    void deleteAndGetRunsRequireCredentialsAndAllowValidAuth() throws Exception {
+        mockMvc.perform(delete("/api/eval/runs"))
+                .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(get("/api/eval/runs"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(delete("/api/eval/runs")
+                        .header("X-API-Key", "local-demo-key"))
+                .andExpect(status().isNoContent());
+
+        String basic = Base64.getEncoder().encodeToString(
+                "demo:local-demo-password".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(get("/api/eval/runs")
+                        .header("Authorization", "Basic " + basic))
+                .andExpect(status().isOk());
     }
 
     @Test
